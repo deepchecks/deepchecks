@@ -232,7 +232,7 @@ class SuiteResult(DisplayableResult):
 
     def save_as_html(
         self,
-        file: Union[str, io.TextIOWrapper, None] = None,
+        file: Union[str, io.TextIOBase, None] = None,
         as_widget: bool = True,
         requirejs: bool = True,
         unique_id: Optional[str] = None,

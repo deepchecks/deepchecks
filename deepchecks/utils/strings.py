@@ -113,7 +113,7 @@ def get_docs_summary(obj, with_doc_link: bool = True):
 
 def widget_to_html(
     widget: Widget,
-    html_out: t.Union[str, io.TextIOWrapper],
+    html_out: t.Union[str, io.TextIOBase],
     title: str = '',
     requirejs: bool = True,
     connected: bool = True,

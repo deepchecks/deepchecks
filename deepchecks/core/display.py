@@ -297,7 +297,7 @@ T = t.TypeVar('T')
 
 def save_as_html(
     serializer: t.Union[HtmlSerializer[T], WidgetSerializer[T]],
-    file: t.Union[str, io.TextIOWrapper, None] = None,
+    file: t.Union[str, io.TextIOBase, None] = None,
     requirejs: bool = True,
     connected: bool = False,
     **kwargs
@@ -348,7 +348,7 @@ def save_as_html(
         if isinstance(file, str):
             with open(file, 'w', encoding='utf-8') as f:
                 f.write(html)
-        elif isinstance(file, io.TextIOWrapper):
+        elif isinstance(file, io.TextIOBase):
             file.write(html)
         else:
             raise TypeError(f'Unsupported type of "file" parameter - {type(file)}')

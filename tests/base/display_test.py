@@ -20,6 +20,7 @@ import jsonpickle
 import pandas as pd
 import plotly.express
 import plotly.io as pio
+import pytest
 from hamcrest import (all_of, any_of, assert_that, calling, equal_to, greater_than, has_entries, has_length,
                       instance_of, is_, matches_regexp, only_contains, raises)
 from ipywidgets import VBox, Widget
@@ -238,12 +239,13 @@ def test_check_result_save_as_html_with_as_widget_parameter_set_to_false():
     assert_saved_html_file(filename)
 
 
-def test_check_result_save_as_html_with_iobuffer_passed_to_file_parameter():
+@pytest.mark.parametrize('as_widget', [True, False])
+def test_check_result_save_as_html_with_iobuffer_passed_to_file_parameter(as_widget):
     # Arrange
     result = create_check_result(value=10)
     buffer = io.StringIO('')
     # Act
-    result.save_as_html(buffer)
+    result.save_as_html(buffer, as_widget=as_widget)
     # Assert
     buffer.seek(0)
     assert_that(buffer.read(), is_html_document())
@@ -394,12 +396,13 @@ def test_check_failure_save_as_html_with_as_widget_parameter_set_to_false():
     assert_saved_html_file(filename)
 
 
-def test_check_failure_save_as_html_with_iobuffer_passed_to_file_parameter():
+@pytest.mark.parametrize('as_widget', [True, False])
+def test_check_failure_save_as_html_with_iobuffer_passed_to_file_parameter(as_widget):
     # Arrange
     failure = CheckFailure(DummyCheck(), Exception('error message'))
     buffer = io.StringIO('')
     # Act
-    failure.save_as_html(buffer)
+    failure.save_as_html(buffer, as_widget=as_widget)
     # Assert
     buffer.seek(0)
     assert_that(buffer.read(), is_html_document())
@@ -537,12 +540,13 @@ def test_suite_result_save_as_html_with_as_widget_parameter_set_to_false():
     assert_saved_html_file(filename)
 
 
-def test_suite_result_save_as_html_with_iobuffer_passed_to_file_parameter():
+@pytest.mark.parametrize('as_widget', [True, False])
+def test_suite_result_save_as_html_with_iobuffer_passed_to_file_parameter(as_widget):
     # Arrange
     suite_result = create_suite_result()
     buffer = io.StringIO('')
     # Act
-    suite_result.save_as_html(buffer)
+    suite_result.save_as_html(buffer, as_widget=as_widget)
     # Assert
     buffer.seek(0)
     assert_that(buffer.read(), is_html_document())
