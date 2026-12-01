@@ -38,6 +38,18 @@ Save as HTML
    result.save_as_html('my_results.html')
    
 
+.. note::
+
+   If the exported report opens as a blank page or the browser cannot load
+   ``AnyModel`` from ``anywidget``, export it without Jupyter widgets.
+
+   .. code-block:: python
+
+      result.save_as_html('my_results.html', as_widget=False)
+
+   This works for check and suite results. Plotly charts remain interactive
+   in the browser, and the HTML file can be larger.
+
 For the method's API reference, check out: :meth:`deepchecks.core.SuiteResult.save_as_html` or 
 :meth:`deepchecks.core.CheckResult.save_as_html` for saving a Suite or a Check's result, respectively.
 
