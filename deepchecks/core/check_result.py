@@ -247,7 +247,7 @@ class CheckResult(BaseCheckResult, DisplayableResult):
 
     def save_as_html(
         self,
-        file: Union[str, io.TextIOWrapper, None] = None,
+        file: Union[str, io.TextIOBase, None] = None,
         unique_id: Optional[str] = None,
         show_additional_outputs: bool = True,
         as_widget: bool = True,
@@ -494,7 +494,7 @@ class CheckFailure(BaseCheckResult, DisplayableResult):
 
     def save_as_html(
         self,
-        file: Union[str, io.TextIOWrapper, None] = None,
+        file: Union[str, io.TextIOBase, None] = None,
         as_widget: bool = True,
         requirejs: bool = True,
         connected: bool = False,
