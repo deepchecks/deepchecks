@@ -12,8 +12,8 @@
 import typing as t
 
 import pandas as pd
+from packaging.version import Version
 from pandas.io.formats.style import Styler
-from pkg_resources import parse_version
 
 from deepchecks.core.serialization.abc import HtmlSerializer
 
@@ -47,9 +47,9 @@ class DataFrameSerializer(HtmlSerializer[DataFrameOrStyler]):
             else:
                 df_styler = self.value
 
-            pd_version = parse_version(pd.__version__)
+            pd_version = Version(pd.__version__)
             # Set precision is deprecated since pandas 1.3.0
-            if pd_version < parse_version('1.3.0'):
+            if pd_version < Version('1.3.0'):
                 df_styler.set_precision(2)
             else:
                 df_styler.format(precision=2)
@@ -59,7 +59,7 @@ class DataFrameSerializer(HtmlSerializer[DataFrameOrStyler]):
             ]
             df_styler.set_table_styles([dict(selector='table,thead,tbody,th,td', props=table_css_props)])
             # render is deprecated since pandas 1.4.0
-            if pd_version < parse_version('1.4.0'):
+            if pd_version < Version('1.4.0'):
                 return df_styler.render()
             else:
                 return df_styler.to_html()

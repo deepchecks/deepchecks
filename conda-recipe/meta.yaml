@@ -40,8 +40,11 @@ requirements:
     - ipython >=7.15.0, <8   # [ py >= 38 ]
     - ipywidgets >=7.5.0   # [ py < 38 ]
     - ipywidgets >=7.6.5   # [ py >= 38 ]
+    - jinja2 >=3.0.3   # [ py < 37 ]
+    - jinja2 >=3.1.6   # [ py >= 37 ]
     - matplotlib >=3.3.3
     - numpy >=1.19
+    - packaging >=20.0
     - pandas >=1.1.5
     - pip
     - plotly >=5.4.0
@@ -60,8 +63,11 @@ requirements:
     - ipython >=7.15.0, <8   # [ py >= 38 ]
     - ipywidgets >=7.5.0   # [ py < 38 ]
     - ipywidgets >=7.6.5   # [ py >= 38 ]
+    - jinja2 >=3.0.3   # [ py < 37 ]
+    - jinja2 >=3.1.6   # [ py >= 37 ]
     - matplotlib >=3.3.3
     - numpy >=1.19
+    - packaging >=20.0
     - pandas >=1.1.5
     - plotly >=5.4.0
     - python
