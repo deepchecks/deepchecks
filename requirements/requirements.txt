@@ -1,7 +1,11 @@
 pandas>=1.1.5
+# Deepchecks imports pandas Styler, which requires Jinja2.
+jinja2>=3.0.3; python_version < '3.7'
+jinja2>=3.1.6; python_version >= '3.7'
 numpy>=1.19; python_version < '3.8'
 numpy>=1.22.2; python_version >= '3.8'
 scikit-learn>=0.23.2
+packaging>=20.0
 jsonpickle>=2
 PyNomaly==0.3.4
 

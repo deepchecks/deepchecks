@@ -10,15 +10,17 @@
 #
 """Module with display utility functions."""
 import base64
+import sys
+from io import StringIO
+
+try:
+    from importlib.metadata import PackageNotFoundError, distribution
+except ImportError:  # Python < 3.8
+    from importlib_metadata import PackageNotFoundError, distribution
 
 from deepchecks.utils.logger import get_logger
 
 __all__ = ['imagetag', 'display_in_gui']
-
-import sys
-from io import StringIO
-
-import pkg_resources
 
 
 def imagetag(img: bytes) -> str:
@@ -30,13 +32,15 @@ def imagetag(img: bytes) -> str:
 def display_in_gui(result):
     """Display suite result or check result in a new python gui window."""
     try:
-        required = {'pyqt5', 'pyqtwebengine'}
-        # List of all packages installed (key is always in all small case!)
-        installed = {pkg.key for pkg in list(pkg_resources.working_set)}
-        missing = required - installed
+        missing = []
+        for package in ('pyqt5', 'pyqtwebengine'):
+            try:
+                distribution(package)
+            except PackageNotFoundError:
+                missing.append(package)
         if missing:
             get_logger().warning('Missing packages in order to display result in GUI. either run "pip install %s"'
-                                 ' or use "result.save_as_html()" to save result', {' '.join(missing)})
+                                 ' or use "result.save_as_html()" to save result', ' '.join(missing))
             return
         from PyQt5.QtWebEngineWidgets import QWebEngineView  # pylint: disable=import-outside-toplevel
         from PyQt5.QtWidgets import QApplication  # pylint: disable=import-outside-toplevel
