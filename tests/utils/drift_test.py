@@ -10,10 +10,12 @@
 #
 """Test drift utils"""
 import numpy as np
+import pandas as pd
 from hamcrest import assert_that, calling, close_to, equal_to, raises
 
 from deepchecks.core.errors import DeepchecksValueError
-from deepchecks.utils.distribution.drift import cramers_v, earth_movers_distance, kolmogorov_smirnov
+from deepchecks.utils.distribution.drift import (calc_drift_and_plot, cramers_v, earth_movers_distance,
+                                                kolmogorov_smirnov, psi)
 
 
 def test_emd():
@@ -229,3 +231,65 @@ def test_ks_regular_drift_scaled():
     dist2 = np.random.normal(1, 1, 10000) * 100
     res = kolmogorov_smirnov(dist1=dist1, dist2=dist2)
     assert_that(res, close_to(0.382, 0.01))
+
+
+def test_cramers_v_tiny_disjoint_distributions_is_not_nan():
+    # With a single sample in the smaller distribution, downsizing leaves a
+    # 2-sample contingency table where the bias correction denominator is 0.
+    # The score used to be NaN; at this sample size there is no evidence of
+    # drift, consistent with the 2-vs-2 disjoint case which already returns 0.
+    assert_that(cramers_v(dist1=np.array(['a']), dist2=np.array(['b'])), equal_to(0))
+    assert_that(cramers_v(dist1=np.array(['a']), dist2=np.array(['b'] * 10)), equal_to(0))
+
+
+def test_cramers_v_downsizing_to_empty_distribution_does_not_crash():
+    # Downsizing dist2 (100 samples split evenly) to dist1's single sample
+    # rounds both category counts to 0, which used to crash inside scipy's
+    # chi2_contingency with a zero expected frequency.
+    res = cramers_v(dist1=np.array(['a']), dist2=np.array(['a', 'b'] * 50))
+    assert_that(res, equal_to(0))
+
+
+def test_cramers_v_from_freqs_single_category():
+    # Same single-category case the non-freqs path already returns 0 for.
+    res = cramers_v(dist1=np.array([10]), dist2=np.array([10]), from_freqs=True)
+    assert_that(res, equal_to(0))
+
+
+def test_cramers_v_empty_distribution_raises():
+    assert_that(
+        calling(cramers_v).with_args(np.array([]), np.array(['a', 'b'])),
+        raises(DeepchecksValueError, 'Data must not be empty')
+    )
+
+
+def test_psi_empty_distribution_raises():
+    # Used to return 0 for two empty distributions and NaN for one empty.
+    assert_that(
+        calling(psi).with_args(np.array([]), np.array([])),
+        raises(DeepchecksValueError, 'Data must not be empty')
+    )
+    assert_that(
+        calling(psi).with_args(np.array([]), np.array(['a', 'b'])),
+        raises(DeepchecksValueError, 'Data must not be empty')
+    )
+
+
+def test_emd_nan_margin_quantile_filter_raises():
+    # NaN slipped past the range validation (all comparisons are False) and
+    # crashed later inside np.quantile with an unrelated error.
+    assert_that(
+        calling(earth_movers_distance).with_args(np.ones(100), np.zeros(100), float('nan')),
+        raises(DeepchecksValueError, r'margin_quantile_filter expected a value in range \[0, 0.5\)')
+    )
+
+
+def test_calc_drift_nan_min_category_size_ratio_raises():
+    # NaN slipped past the [0, 1] validation and the drift score silently
+    # came back as 0.0.
+    assert_that(
+        calling(calc_drift_and_plot).with_args(
+            pd.Series(['a', 'b'] * 20), pd.Series(['a', 'b'] * 20), 'x', 'categorical',
+            min_category_size_ratio=float('nan'), with_display=False),
+        raises(DeepchecksValueError, r'min_category_size_ratio expected a value in range \[0, 1\]')
+    )
