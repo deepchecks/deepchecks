@@ -139,6 +139,9 @@ def cramers_v(dist1: Union[np.ndarray, pd.Series], dist2: Union[np.ndarray, pd.S
         the bias-corrected Cramer's V value of the 2 distributions.
 
     """
+    if len(dist1) == 0 or len(dist2) == 0:
+        raise DeepchecksValueError('Data must not be empty')
+
     # If balance_classes is True, min_category_size_ratio should not affect results:
     min_category_size_ratio = min_category_size_ratio if balance_classes is False else 0
 
@@ -160,15 +163,30 @@ def cramers_v(dist1: Union[np.ndarray, pd.Series], dist2: Union[np.ndarray, pd.S
     # filter all columns that have all 0 values
     contingency_matrix = contingency_matrix.loc[:, (contingency_matrix != 0).any(axis=0)]
 
+    n = contingency_matrix.sum().sum()
+    if n == 0:
+        raise DeepchecksValueError('Data must not be empty')
+    r, k = contingency_matrix.shape
+    if k < 2 or (contingency_matrix.sum(axis=1) == 0).any():
+        # A single remaining category means no drift (as in the single-value
+        # early return above). A zero row happens when downsizing a much
+        # larger distribution to a single sample rounds all its category
+        # counts to 0; there is no evidence of drift at that sample size,
+        # and chi2_contingency would crash on the zero expected frequencies.
+        return 0
+
     # Based on https://en.wikipedia.org/wiki/Cram%C3%A9r%27s_V# bias correction method # noqa: SC100
     chi2 = chi2_contingency(contingency_matrix)[0]
-    n = contingency_matrix.sum().sum()
     phi2 = chi2 / n
-    r, k = contingency_matrix.shape
 
     phi2corr = max(0, phi2 - ((k - 1) * (r - 1)) / (n - 1))
     rcorr = r - ((r - 1) ** 2) / (n - 1)
     kcorr = k - ((k - 1) ** 2) / (n - 1)
+    if min((kcorr - 1), (rcorr - 1)) <= 0:
+        # Tiny contingency tables (e.g. one sample per distribution after
+        # downsizing) make the bias-correction denominator 0 and the score
+        # NaN. phi2corr is already 0 there, so the score is 0.
+        return 0
     return np.sqrt(phi2corr / min((kcorr - 1), (rcorr - 1)))
 
 
@@ -230,6 +248,8 @@ def psi(dist1: Union[np.ndarray, pd.Series], dist2: Union[np.ndarray, pd.Series]
         expected_counts, actual_counts, _ = preprocess_2_cat_cols_to_same_bins(dist1, dist2, min_category_size_ratio,
                                                                                max_num_categories, sort_by)
     size_expected, size_actual = sum(expected_counts), sum(actual_counts)
+    if size_expected == 0 or size_actual == 0:
+        raise DeepchecksValueError('Data must not be empty')
     psi_value = 0
     for i in range(len(expected_counts)):
         # In order for the value not to diverge, we cap our min percentage value
@@ -349,7 +369,7 @@ def earth_movers_distance(dist1: Union[np.ndarray, pd.Series], dist2: Union[np.n
         if the value of margin_quantile_filter is not in range [0, 0.5)
 
     """
-    if not isinstance(margin_quantile_filter, Number) or margin_quantile_filter < 0 or margin_quantile_filter >= 0.5:
+    if not isinstance(margin_quantile_filter, Number) or not 0 <= margin_quantile_filter < 0.5:
         raise DeepchecksValueError(
             f'margin_quantile_filter expected a value in range [0, 0.5), instead got {margin_quantile_filter}')
 
@@ -452,7 +472,7 @@ def calc_drift_and_plot(train_column: pd.Series,
         - method name
         - graph comparing the two distributions (density for numerical, stack bar for categorical)
     """
-    if min_category_size_ratio < 0 or min_category_size_ratio > 1:
+    if not 0 <= min_category_size_ratio <= 1:
         raise DeepchecksValueError(
             f'min_category_size_ratio expected a value in range [0, 1], instead got {min_category_size_ratio}.')
 
