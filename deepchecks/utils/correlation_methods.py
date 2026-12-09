@@ -97,6 +97,11 @@ def symmetric_theil_u_correlation(x: Union[List, np.ndarray, pd.Series], y: Unio
     """
     h_x = entropy(value_frequency(x))
     h_y = entropy(value_frequency(y))
+    if h_x + h_y == 0:
+        # Both variables are constant, so each perfectly predicts the
+        # other. theil_u_correlation already returns 1 in this case;
+        # without this guard the weighted average below is 0 / 0 = NaN.
+        return 1.0
     u_xy = theil_u_correlation(x, y)
     u_yx = theil_u_correlation(y, x)  # pylint: disable=arguments-out-of-order
     u_sym = (h_x * u_xy + h_y * u_yx) / (h_x + h_y)
@@ -127,15 +132,23 @@ def correlation_ratio(categorical_data: Union[List, np.ndarray, pd.Series],
     float
         Representing the correlation ratio between the variables.
     """
-    if ignore_mask:
-        numerical_data = numerical_data[~np.asarray(ignore_mask)]
-        categorical_data = categorical_data[~np.asarray(ignore_mask)]
+    categorical_data = np.asarray(categorical_data)
+    numerical_data = np.asarray(numerical_data)
+    if ignore_mask is not None:
+        keep_mask = ~np.asarray(ignore_mask, dtype=bool)
+        numerical_data = numerical_data[keep_mask]
+        categorical_data = categorical_data[keep_mask]
 
-    cat_num = int(np.max(categorical_data) + 1)
-    y_avg_array = np.zeros(cat_num)
-    n_array = np.zeros(cat_num)
-    for i in range(cat_num):
-        cat_measures = numerical_data[categorical_data == i]
+    # Iterate over the categories that are actually present. Assuming
+    # codes are 0..max with no gaps breaks when a category is absent
+    # (e.g. its rows were dropped pairwise because the numerical
+    # column had nulls there): the empty group averaged to NaN and
+    # poisoned the whole result.
+    categories = np.unique(categorical_data)
+    y_avg_array = np.zeros(len(categories))
+    n_array = np.zeros(len(categories))
+    for i, category in enumerate(categories):
+        cat_measures = numerical_data[categorical_data == category]
         n_array[i] = cat_measures.shape[0]
         y_avg_array[i] = np.average(cat_measures.astype(float))  # Cast to float to avoid error in python 3.6
     y_total_avg = np.sum(np.multiply(y_avg_array, n_array)) / np.sum(n_array)
