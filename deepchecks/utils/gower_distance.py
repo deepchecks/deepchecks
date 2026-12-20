@@ -107,12 +107,9 @@ def calculate_nearest_neighbors_distances(data: pd.DataFrame, cat_cols: List[Has
     # handle numerical - calculate ranges per feature and fill numerical nan to minus np.inf
     numeric_data = np.asarray(numeric_data.fillna(value=np.nan).astype('float64'))
     numeric_feature_ranges = np.nanmax(numeric_data, axis=0) - np.nanmin(numeric_data, axis=0)
-    numeric_feature_ranges = np.where(numeric_feature_ranges == 0, 1, numeric_feature_ranges)
+    numeric_feature_ranges = np.where((numeric_feature_ranges == 0) | np.isnan(numeric_feature_ranges), 1,
+                                      numeric_feature_ranges)
     numeric_data = np.nan_to_num(numeric_data, nan=np.inf)
-
-    # do not warn on operations that include usage of math involving inf
-    original_error_state = np.geterr()['invalid']
-    np.seterr(invalid='ignore')
 
     if samples_to_calc_neighbors_for is not None:
         numeric_samples_to_calc_neighbors_for = numeric_data[num_samples:]
@@ -124,20 +121,31 @@ def calculate_nearest_neighbors_distances(data: pd.DataFrame, cat_cols: List[Has
         numeric_samples_to_calc_neighbors_for = numeric_data
         cat_samples_to_calc_neighbors_for = cat_data
 
-    for i in range(num_indices_to_calc):  # TODO: parallelize this loop
-        numeric_sample_i = numeric_samples_to_calc_neighbors_for[i, :]
-        cat_sample_i = cat_samples_to_calc_neighbors_for[i, :]
-        dist_to_sample_i = _calculate_distances_to_sample(
-            categorical_sample=cat_sample_i, numeric_sample=numeric_sample_i, cat_data=cat_data,
-            numeric_data=numeric_data, numeric_feature_ranges=numeric_feature_ranges, num_features=num_features
-        )
-        # sort to find the closest samples (including self)
-        min_dist_indexes = np.argpartition(dist_to_sample_i, num_neighbors)[:num_neighbors]
-        min_dist_indexes_ordered = sorted(min_dist_indexes, key=lambda x, arr=dist_to_sample_i: arr[x], reverse=False)
-        indexes[i, :] = min_dist_indexes_ordered
-        distances[i, :] = dist_to_sample_i[min_dist_indexes_ordered]
+    # do not warn on operations that include usage of math involving inf or zero division
+    with np.errstate(invalid='ignore', divide='ignore'):
+        for i in range(num_indices_to_calc):  # TODO: parallelize this loop
+            numeric_sample_i = numeric_samples_to_calc_neighbors_for[i, :]
+            cat_sample_i = cat_samples_to_calc_neighbors_for[i, :]
+            dist_to_sample_i = _calculate_distances_to_sample(
+                categorical_sample=cat_sample_i, numeric_sample=numeric_sample_i, cat_data=cat_data,
+                numeric_data=numeric_data, numeric_feature_ranges=numeric_feature_ranges, num_features=num_features
+            )
+            # sort to find the closest samples (including self)
+            if num_neighbors == num_samples:
+                min_dist_indexes = np.arange(num_samples)
+            elif num_neighbors < num_samples:
+                min_dist_indexes = (
+                    np.argpartition(dist_to_sample_i, num_neighbors - 1)[:num_neighbors]
+                    if num_neighbors > 0 else np.array([], dtype=int)
+                )
+            else:
+                raise ValueError(f'num_neighbors ({num_neighbors}) cannot exceed number of samples ({num_samples}).')
+            min_dist_indexes_ordered = sorted(
+                min_dist_indexes, key=lambda x, arr=dist_to_sample_i: arr[x], reverse=False
+            )
+            indexes[i, :] = min_dist_indexes_ordered
+            distances[i, :] = dist_to_sample_i[min_dist_indexes_ordered]
 
-    np.seterr(invalid=original_error_state)
     return np.nan_to_num(distances, nan=np.nan, posinf=np.nan, neginf=np.nan), indexes
 
 
@@ -167,8 +175,8 @@ def _calculate_distances_to_sample(categorical_sample: np.ndarray, numeric_sampl
     """
     numeric_feat_dist_to_sample = numeric_data - numeric_sample
     np.abs(numeric_feat_dist_to_sample, out=numeric_feat_dist_to_sample)
-    # if a numeric feature value is null for one of the two samples, the distance over it is ignored
-    null_dist_locations = np.logical_or(numeric_feat_dist_to_sample == np.inf, numeric_feat_dist_to_sample == np.nan)
+    # if a numeric feature value is null for one or both of the two samples, the distance over it is ignored
+    null_dist_locations = np.logical_or(numeric_feat_dist_to_sample == np.inf, np.isnan(numeric_feat_dist_to_sample))
     null_numeric_features_per_sample = fast_sum_by_row(null_dist_locations)
     numeric_feat_dist_to_sample[null_dist_locations] = 0
     numeric_feat_dist_to_sample = numeric_feat_dist_to_sample.astype('float64')
@@ -211,7 +219,8 @@ def calculate_distance(vec1: np.array, vec2: np.array, range_per_feature: np.arr
             # numeric feature
             if pd.isnull(vec1[col_index]) or pd.isnull(vec2[col_index]):
                 continue
-            sum_dist += np.abs(vec1[col_index] - vec2[col_index]) / range_per_feature[col_index]
+            if range_per_feature[col_index] != 0:
+                sum_dist += np.abs(vec1[col_index] - vec2[col_index]) / range_per_feature[col_index]
             num_features += 1
 
     if num_features == 0:
