@@ -106,3 +106,66 @@ def test_compare_other_package_iris(iris_dataset):
     for i in range(data.shape[0]):
         closest_to_i = gower.gower_topn(data.iloc[i:i + 1, :4], data.iloc[:, :4], n=3)
         assert (closest_to_i['values'].round(5) == dist[i, :]).all()
+
+
+def test_nn_both_samples_missing_numeric_value():
+    data = pd.DataFrame({
+        'cat': ['a', 'a', 'b', 'b'],
+        'num1': [np.nan, np.nan, 0.0, 10.0],
+        'num2': [1.0, 1.0, 1.0, 5.0],
+    })
+    dist, idx = gower_distance.calculate_nearest_neighbors_distances(data, ['cat'], ['num1', 'num2'], 3)
+    # Rows 0 and 1 both have missing values in the first numeric feature and match on all other features
+    np.testing.assert_allclose(dist[0, :2], [0.0, 0.0])
+    assert set(idx[0, :2].astype(int)) == {0, 1}
+    assert np.all(np.isfinite(dist))
+
+
+def test_nn_all_nan_numeric_column():
+    data = pd.DataFrame({
+        'cat': ['a', 'a', 'b'],
+        'all_nan': [np.nan, np.nan, np.nan],
+        'num': [0.0, 5.0, 10.0],
+    })
+    dist, _ = gower_distance.calculate_nearest_neighbors_distances(data, ['cat'], ['all_nan', 'num'], 2)
+    # Row 0 to itself is 0.0, row 0 to row 1 is (0 + 0.5) / 2 = 0.25
+    np.testing.assert_allclose(dist[0], [0.0, 0.25])
+
+
+def test_nn_num_neighbors_equals_dataset_size():
+    data = pd.DataFrame({
+        'cat': ['a', 'a', 'b'],
+        'num': [0.0, 5.0, 10.0],
+    })
+    dist, idx = gower_distance.calculate_nearest_neighbors_distances(data, ['cat'], ['num'], len(data))
+    assert dist.shape == (3, 3)
+    assert idx.shape == (3, 3)
+    np.testing.assert_allclose(dist[0], [0.0, 0.25, 1.0])
+    np.testing.assert_array_equal(idx[0], [0, 1, 2])
+
+
+def test_nn_restores_numpy_errstate_on_exception():
+    data = pd.DataFrame({'cat': ['a', 'b'], 'num': [1.0, 2.0]})
+    prev_state = np.geterr()
+    try:
+        np.seterr(invalid='warn')
+        try:
+            gower_distance.calculate_nearest_neighbors_distances(data, ['cat'], ['num'], 5)
+        except ValueError:
+            pass
+        assert np.geterr()['invalid'] == 'warn'
+    finally:
+        np.seterr(**prev_state)
+
+
+def test_gower_matrix_constant_numeric_column():
+    data = np.array([
+        ['a', 1.0, 0.0],
+        ['a', 1.0, 10.0],
+        ['b', 1.0, 10.0],
+    ], dtype=object)
+    cat_features = np.array([True, False, False], dtype=bool)
+    dist = gower_distance.gower_matrix(data=data, cat_features=cat_features)
+    assert np.all(np.isfinite(dist))
+    np.testing.assert_allclose(dist[0], [0.0, 1.0 / 3.0, 2.0 / 3.0])
+    np.testing.assert_allclose(dist[1], [1.0 / 3.0, 0.0, 1.0 / 3.0])
