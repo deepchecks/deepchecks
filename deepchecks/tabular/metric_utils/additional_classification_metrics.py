@@ -51,7 +51,7 @@ def _false_positive_rate_per_class(y_true, y_pred, classes):  # False Positives 
     for cls in classes:
         y_true_cls, y_pred_cls = np.asarray(y_true) == cls, np.asarray(y_pred) == cls
         matrix = confusion_matrix(y_true_cls, y_pred_cls, labels=[0, 1])
-        result.append(matrix[0, 1] / (matrix[0, 1] + matrix[1, 1]) if (matrix[0, 1] + matrix[1, 1]) > 0 else 0)
+        result.append(matrix[0, 1] / (matrix[0, 1] + matrix[0, 0]) if (matrix[0, 1] + matrix[0, 0]) > 0 else 0)
     return np.asarray(result)
 
 
@@ -61,7 +61,7 @@ def _micro_false_positive_rate(y_true, y_pred, classes):
         y_true_cls, y_pred_cls = np.asarray(y_true) == cls, np.asarray(y_pred) == cls
         matrix = confusion_matrix(y_true_cls, y_pred_cls, labels=[0, 1])
         fp += matrix[0, 1]
-        tn += matrix[1, 1]
+        tn += matrix[0, 0]
     return fp / (fp + tn) if (fp + tn) > 0 else 0
 
 
@@ -112,8 +112,8 @@ def _false_negative_rate_per_class(y_true, y_pred, classes):  # False Negatives 
     result = []
     for cls in classes:
         y_true_cls, y_pred_cls = np.asarray(y_true) == cls, np.asarray(y_pred) == cls
-        matrix = confusion_matrix(y_true_cls, y_pred_cls)
-        result.append(matrix[1, 0] / (matrix[1, 0] + matrix[0, 0]) if (matrix[1, 0] + matrix[0, 0]) > 0 else 0)
+        matrix = confusion_matrix(y_true_cls, y_pred_cls, labels=[0, 1])
+        result.append(matrix[1, 0] / (matrix[1, 0] + matrix[1, 1]) if (matrix[1, 0] + matrix[1, 1]) > 0 else 0)
     return np.asarray(result)
 
 
@@ -123,7 +123,7 @@ def _micro_false_negative_rate(y_true, y_pred, classes):
         y_true_cls, y_pred_cls = np.asarray(y_true) == cls, np.asarray(y_pred) == cls
         matrix = confusion_matrix(y_true_cls, y_pred_cls, labels=[0, 1])
         fn += matrix[1, 0]
-        tp += matrix[0, 0]
+        tp += matrix[1, 1]
     return fn / (fn + tp) if (fn + tp) > 0 else 0
 
 
@@ -177,7 +177,7 @@ def _true_negative_rate_per_class(y_true, y_pred, classes):  # True Negatives / 
     for cls in classes:
         y_true_cls, y_pred_cls = np.asarray(y_true) == cls, np.asarray(y_pred) == cls
         matrix = confusion_matrix(y_true_cls, y_pred_cls, labels=[0, 1])
-        result.append(matrix[1, 1] / (matrix[1, 1] + matrix[0, 1]) if (matrix[1, 1] + matrix[0, 1]) > 0 else 0)
+        result.append(matrix[0, 0] / (matrix[0, 0] + matrix[0, 1]) if (matrix[0, 0] + matrix[0, 1]) > 0 else 0)
     return np.asarray(result)
 
 
@@ -186,7 +186,7 @@ def _micro_true_negative_rate(y_true, y_pred, classes):
     for cls in classes:
         y_true_cls, y_pred_cls = np.asarray(y_true) == cls, np.asarray(y_pred) == cls
         matrix = confusion_matrix(y_true_cls, y_pred_cls, labels=[0, 1])
-        tn += matrix[1, 1]
+        tn += matrix[0, 0]
         fp += matrix[0, 1]
     return tn / (tn + fp) if (tn + fp) > 0 else 0
 

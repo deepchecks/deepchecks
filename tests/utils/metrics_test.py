@@ -9,7 +9,9 @@
 # ----------------------------------------------------------------------------
 #
 """Test metrics utils"""
+import numpy as np
 import pandas as pd
+import pytest
 from hamcrest import assert_that, calling, close_to, has_entries, is_, raises
 from sklearn.metrics import log_loss, make_scorer, mean_squared_error
 
@@ -31,6 +33,29 @@ def deepchecks_scorer(scorer, clf, dataset):
     return DeepcheckScorer(scorer, model_classes, observed_classes)
 
 
+@pytest.mark.parametrize('metric, binary, per_class, micro', [
+    (false_positive_rate_metric, 2 / 3, [1 / 7, 2 / 4, 0], 3 / 20),
+    (false_negative_rate_metric, 1 / 5, [1 / 3, 1 / 6, 1], 3 / 10),
+    (true_negative_rate_metric, 1 / 3, [6 / 7, 2 / 4, 1], 17 / 20),
+])
+def test_rate_metrics_on_known_counts(metric, binary, per_class, micro):
+    # Arrange
+    # TP = 4, FP = 2, FN = 1, TN = 1
+    y_true_binary = np.array([0, 0, 0, 1, 1, 1, 1, 1])
+    y_pred_binary = np.array([0, 1, 1, 1, 1, 1, 1, 0])
+    # Per class: TP = [2, 5, 0], FP = [1, 2, 0], FN = [1, 1, 1], TN = [6, 2, 9]
+    y_true = np.eye(3, dtype=int)[[0, 0, 0, 1, 1, 1, 1, 1, 1, 2]]
+    y_pred = np.eye(3, dtype=int)[[0, 0, 1, 1, 1, 1, 1, 1, 0, 1]]
+
+    # Act & Assert
+    assert metric(y_true_binary, y_pred_binary, averaging_method='binary') == pytest.approx(binary)
+    assert metric(y_true, y_pred, averaging_method='per_class') == pytest.approx(per_class)
+    assert metric(y_true, y_pred, averaging_method='macro') == pytest.approx(np.mean(per_class))
+    assert metric(y_true, y_pred, averaging_method='micro') == pytest.approx(micro)
+    assert metric(y_true, y_pred, averaging_method='weighted') == pytest.approx(
+        np.average(per_class, weights=[3, 6, 1]))
+
+
 def test_lending_club_false_positive_rate_scorer_binary(lending_club_split_dataset_and_model):
     # Arrange
     _, test_ds, clf = lending_club_split_dataset_and_model
@@ -41,7 +66,7 @@ def test_lending_club_false_positive_rate_scorer_binary(lending_club_split_datas
     score = scorer(clf, test_ds)
 
     # Assert
-    assert_that(score, close_to(0.232, 0.01))
+    assert_that(score, close_to(0.842, 0.01))
 
 
 def test_iris_false_positive_rate_scorer_multiclass(iris_split_dataset_and_model):
@@ -60,11 +85,11 @@ def test_iris_false_positive_rate_scorer_multiclass(iris_split_dataset_and_model
 
     # Assert
     assert_that(score_per_class[0], close_to(0.0, 0))
-    assert_that(score_per_class[1], close_to(0.21, 0.01))
+    assert_that(score_per_class[1], close_to(0.114, 0.01))
     assert_that(score_per_class[2], close_to(0.0, 0))
     assert_that(sum(score_per_class.values()) / 3, close_to(score_macro, 0.00001))
-    assert_that(score_micro, close_to(0.08, 0.01))
-    assert_that(score_weighted, close_to(0.063, 0.01))
+    assert_that(score_micro, close_to(0.04, 0.01))
+    assert_that(score_weighted, close_to(0.034, 0.01))
 
 
 def test_lending_club_false_negative_rate_scorer_binary(lending_club_split_dataset_and_model):
@@ -77,7 +102,7 @@ def test_lending_club_false_negative_rate_scorer_binary(lending_club_split_datas
     score = scorer(clf, test_ds)
 
     # Assert
-    assert_that(score, close_to(0.4906, 0.01))
+    assert_that(score, close_to(0.052, 0.01))
 
 
 def test_iris_false_negative_rate_scorer_multiclass(iris_split_dataset_and_model):
@@ -97,10 +122,10 @@ def test_iris_false_negative_rate_scorer_multiclass(iris_split_dataset_and_model
     # Assert
     assert_that(score_per_class[0], close_to(0.0, 0))
     assert_that(score_per_class[1], close_to(0, 0.01))
-    assert_that(score_per_class[2], close_to(0.105, 0.01))
+    assert_that(score_per_class[2], close_to(0.25, 0.01))
     assert_that(sum(score_per_class.values()) / 3, close_to(score_macro, 0.00001))
-    assert_that(score_micro, close_to(0.04, 0.01))
-    assert_that(score_weighted, close_to(0.033, 0.01))
+    assert_that(score_micro, close_to(0.08, 0.01))
+    assert_that(score_weighted, close_to(0.08, 0.01))
 
 
 def test_lending_club_true_negative_rate_scorer_binary(lending_club_split_dataset_and_model):
@@ -113,7 +138,7 @@ def test_lending_club_true_negative_rate_scorer_binary(lending_club_split_datase
     score = scorer(clf, test_ds)
 
     # Assert
-    assert_that(score, close_to(0.767, 0.01))
+    assert_that(score, close_to(0.158, 0.01))
 
 
 def test_cross_entropy_lending_club(lending_club_split_dataset_and_model):
@@ -147,11 +172,11 @@ def test_iris_true_negative_rate_scorer_multiclass(iris_split_dataset_and_model)
 
     # Assert
     assert_that(score_per_class[0], close_to(1, 0))
-    assert_that(score_per_class[1], close_to(0.789, 0.01))
+    assert_that(score_per_class[1], close_to(0.886, 0.01))
     assert_that(score_per_class[2], close_to(1, 0.01))
     assert_that(sum(score_per_class.values()) / 3, close_to(score_macro, 0.00001))
-    assert_that(score_micro, close_to(0.92, 0.01))
-    assert_that(score_weighted, close_to(0.936, 0.01))
+    assert_that(score_micro, close_to(0.96, 0.01))
+    assert_that(score_weighted, close_to(0.966, 0.01))
 
 
 def test_regression_metrics(diabetes, diabetes_model):
