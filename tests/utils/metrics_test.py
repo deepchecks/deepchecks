@@ -228,3 +228,23 @@ def test_mse_diabetes(diabetes_split_dataset_and_model):
     # Assert
     assert_that(score.mean(), close_to(-1 * 3296, 1))
     assert_that(score.mean(), close_to(-1 * score_sklearn, 0.01))
+
+
+def test_class_wise_scorer_single_observation_non_zero_index():
+    """Regression test for #2214: a single-observation dataset whose index
+    does not contain 0 must not raise KeyError in the class-wise scorer."""
+    # Arrange
+    from sklearn.ensemble import RandomForestClassifier
+
+    from deepchecks.tabular import Context
+
+    df = pd.DataFrame({'x': range(20), 'y': [0, 1] * 10})
+    dataset = Dataset(df, label='y', cat_features=[])
+    model = RandomForestClassifier(random_state=0).fit(df[['x']], df['y'])
+    scorer = Context(train=dataset, model=model).get_single_scorer(use_avg_defaults=False)
+
+    # Act - single row with index 5 (label 1), so the index does not contain 0
+    score = scorer(model, dataset.copy(df.iloc[[5]]))
+
+    # Assert
+    assert_that(score, has_entries({0: is_(0), 1: is_(1.0)}))
