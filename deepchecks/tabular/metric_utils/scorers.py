@@ -348,8 +348,8 @@ class DeepcheckScorer:
             # In case of single label on binary model, there is problem with scorers per class, since scikit-learn
             # scorers will return score only for the seen label (and not for the unseen label)
             if model.is_binary and len(original_label_col.unique()) == 1 and len(model.predictions.unique()) == 1 and \
-                    original_label_col[0] == model.predictions[0]:
-                seen_class = original_label_col[0]
+                    original_label_col.iloc[0] == model.predictions.iloc[0]:
+                seen_class = original_label_col.iloc[0]
                 unseen_class = self.model_classes[0] if seen_class == self.model_classes[1] \
                     else self.model_classes[1]
                 return {seen_class: scores[0], unseen_class: 0}
